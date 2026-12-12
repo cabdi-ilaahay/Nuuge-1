@@ -11,6 +11,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.xamse.nuge.NugeApp
 import com.xamse.nuge.core.ResponseParser
 import com.xamse.nuge.core.ResponseType
+import com.xamse.nuge.sub.PayLogic
+import com.xamse.nuge.sub.PayWatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,6 +52,19 @@ class UssdReaderService : AccessibilityService() {
         if (text.isBlank()) return
         val app = application as NugeApp
         val field = input
+
+        PayWatch.listener?.let { listener ->
+            if (buttons.isEmpty()) return
+            if (field != null) {
+                if (PayLogic.wrongAmount(text, PayWatch.amount)) {
+                    buttons.firstOrNull {
+                        it.viewIdResourceName == "android:id/button2" || it.text?.toString()?.trim()?.lowercase() == "cancel"
+                    }?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    listener(text, true)
+                }
+            } else listener(text, false)
+            return
+        }
         if (field != null && ResponseParser.parse(text).type == ResponseType.UNKNOWN) {
             val pin = app.auto.pinFor(text) ?: return
             val args = Bundle().apply {

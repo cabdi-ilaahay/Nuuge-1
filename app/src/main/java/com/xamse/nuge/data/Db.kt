@@ -83,7 +83,7 @@ interface NugeDao {
     @Query("SELECT phone FROM transactions WHERE service = :service AND status IN ('PENDING','REVIEW')")
     suspend fun unresolvedPhones(service: Service): List<String>
 
-    @Query("SELECT COUNT(*) FROM transactions WHERE service = :service AND status != 'CANCELLED'")
+    @Query("SELECT COUNT(*) FROM transactions WHERE service = :service AND status NOT IN ('CANCELLED','RETRY')")
     suspend fun attemptCount(service: Service): Long
 
     @Query("SELECT COUNT(*) FROM transactions WHERE service = :service AND reference = :reference AND status = 'SUCCESS' AND id != :excludeId")

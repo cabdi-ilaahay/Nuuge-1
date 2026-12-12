@@ -1,8 +1,10 @@
 package com.xamse.nuge.data
 
 import android.content.Context
+import com.xamse.nuge.core.Amounts
 import com.xamse.nuge.core.Keywords
 import com.xamse.nuge.core.MenuOption
+import com.xamse.nuge.core.Raise
 import com.xamse.nuge.core.Service
 import com.xamse.nuge.core.Ussd
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +31,9 @@ data class ServiceConfig(
     val unworkWords: String = "",
     val limitWords: String = ""
 ) {
+    val raiseCap: Long
+        get() = Amounts.parse(raiseMax)?.let(Raise::clampMax) ?: Raise.DEFAULT_MAX
+
     val keywords: Keywords
         get() {
             fun split(s: String) = s.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }

@@ -3,7 +3,7 @@ package com.xamse.nuge.core
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-enum class ResponseType { SUCCESS, NO_FUNDS, UNWORK, DAILY_LIMIT, WRONG_PIN, UNKNOWN }
+enum class ResponseType { SUCCESS, NO_FUNDS, UNWORK, DAILY_LIMIT, WRONG_PIN, BLOCKED, TRANSIENT, UNKNOWN }
 
 data class ParsedResponse(
     val type: ResponseType,
@@ -47,6 +47,19 @@ object ResponseParser {
         re("lama\\s+taageer"),
         re("not\\s+(supported|registered|active)")
     )
+    // Loo-diraha waa laga xannibay dirista/helida: number-ka looma beddelo Unwork, app-ku ma istaago.
+    private val blocked = listOf(
+        re("xannib\\w*.{0,60}(dir|hel|lacag)"),
+        re("(dir|hel|lacag).{0,60}xannib\\w*"),
+        re("(blocked|restricted).{0,40}(send|receiv|transact)"),
+        re("(send|receiv|transact).{0,40}(blocked|restricted)")
+    )
+    // Khalad ku meel gaar ah (tusaale Error 546): dib u tijaabi, app-ku ma istaago.
+    private val retryable = listOf(
+        re("\\b546\\b"),
+        re("please\\s+try\\s+(again\\s+)?after\\s+some\\s+time"),
+        re("fadlan\\s+(mar\\s+kale|dib\\s+u)\\s+tijaab\\w*.{0,20}(waqti|yar)")
+    )
     private val wrongPin = listOf(
         re("\\bpin(-?k[au])?\\b.{0,20}(qalad|khalad|khaldan)"),
         re("(qalad|khalad|wrong|invalid|incorrect).{0,10}\\bpin")
@@ -80,6 +93,8 @@ object ResponseParser {
             any(limit) || custom(extra.dailyLimit) -> ResponseType.DAILY_LIMIT
             any(noFunds) || custom(extra.noFunds) -> ResponseType.NO_FUNDS
 
+            any(blocked) -> ResponseType.BLOCKED
+            any(retryable) -> ResponseType.TRANSIENT
             any(wrongPin) -> ResponseType.WRONG_PIN
             any(unwork) || custom(extra.unwork) -> ResponseType.UNWORK
             failure.containsMatchIn(text) -> ResponseType.UNKNOWN

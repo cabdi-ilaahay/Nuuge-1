@@ -65,7 +65,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.xamse.nuge.core.Amounts
 import com.xamse.nuge.core.NumberStatus
+import com.xamse.nuge.core.Raise
 import com.xamse.nuge.core.Service
 import com.xamse.nuge.core.TxStatus
 import com.xamse.nuge.core.Ussd
@@ -216,7 +218,7 @@ private fun Dashboard(
                 value = config.amount,
                 onValueChange = { v -> repo.prefs.update(service) { it.copy(amount = v.filter { c -> c.isDigit() || c == ',' }) } },
                 label = { Text("Lacagta SLSh") },
-                supportingText = { Text(if (config.raiseEnabled) "Bilowga otomaatiga ah waa 10,000 SLSh; kordhintu waxay ku dhammaanaysaa 100,000." else "Waa la xasuustaa ilaa aad beddesho.") },
+                supportingText = { Text(if (config.raiseEnabled) "Bilowga otomaatiga ah waa 10,000 SLSh; kordhintu waxay ku dhammaanaysaa ${money(config.raiseCap)}." else "Waa la xasuustaa ilaa aad beddesho.") },
                 enabled = pending == null && !running && !config.raiseEnabled,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -239,14 +241,31 @@ private fun Dashboard(
             )
         }
         Section("Kordhinta lacagta") {
-            Text(fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, text = "Nidaamku wuxuu ka bilaabmaa 10,000 SLSh. Guul kasta hal tallaabo ayuu kor ugu kacayaa: 10,000 → 20,000 → 40,000 → 60,000 → 80,000 → 100,000. Haddii lacag la waayo (ka sarreysa 10,000), isla number-ka ayuu dib ugu noqonayaa 10,000, kadibna kor ma bilaabmo: 10,000 ayuu celcelinayaa ilaa la waayo. Haddii 10,000 la waayo, number-ka wareeggaas ayuu ka gudbayaa, balse liiska wuu ku sii jiraa.")
+            Text(fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, text = "Nidaamku wuxuu ka bilaabmaa 10,000 SLSh. Guul kasta hal tallaabo ayuu kor ugu kacayaa: 10,000 → 20,000 → 40,000 → 60,000 → 80,000 → 100,000 (ama xadka aad dejiso hoose). Haddii lacag la waayo (ka sarreysa 10,000), isla number-ka ayuu dib ugu noqonayaa 10,000, kadibna kor ma bilaabmo: 10,000 ayuu celcelinayaa ilaa la waayo. Haddii 10,000 la waayo, number-ka wareeggaas ayuu ka gudbayaa, balse liiska wuu ku sii jiraa.")
             FilterChip(
                 config.raiseEnabled,
                 { repo.prefs.update(service) { it.copy(raiseEnabled = !it.raiseEnabled) } },
                 { Text(if (config.raiseEnabled) "Kordhin: Shid" else "Kordhin: Dansan") },
                 enabled = !running
             )
-            Text("Xadka ugu sarreeya: 100,000 SLSh. Xadka ugu hooseeya: 10,000 SLSh.")
+            OutlinedTextField(
+                value = config.raiseMax,
+                onValueChange = { v -> repo.prefs.update(service) { it.copy(raiseMax = v.filter { c -> c.isDigit() || c == ',' }) } },
+                label = { Text("Xadka ugu badan (SLSh)") },
+                supportingText = {
+                    val typed = Amounts.parse(config.raiseMax)
+                    Text(
+                        if (typed == null || typed < Raise.BASE || typed > Raise.ABSOLUTE_MAX)
+                            "Geli 10,000 ilaa ${money(Raise.ABSOLUTE_MAX)}. Hadda waxaa la isticmaalayaa: ${money(config.raiseCap)}."
+                        else "Kordhintu waxay ku dhammaanaysaa ${money(config.raiseCap)} SLSh."
+                    )
+                },
+                isError = Amounts.parse(config.raiseMax).let { it == null || it < Raise.BASE || it > Raise.ABSOLUTE_MAX },
+                enabled = !running,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
         }
         Section("Automatic Stop Time") {
             val m = config.stopMinutes
@@ -577,5 +596,6 @@ private fun txTone(status: TxStatus) = when (status) {
     TxStatus.SUCCESS -> PillTone.Good
     TxStatus.NO_FUNDS, TxStatus.PENDING, TxStatus.REVIEW -> PillTone.Warn
     TxStatus.UNWORK, TxStatus.DAILY_LIMIT -> PillTone.Bad
+    TxStatus.BLOCKED, TxStatus.RETRY -> PillTone.Warn
     TxStatus.CANCELLED -> PillTone.Neutral
 }

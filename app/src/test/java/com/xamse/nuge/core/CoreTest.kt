@@ -125,6 +125,25 @@ class CoreTest {
         assertEquals(ResponseType.WRONG_PIN, type("Dhaqdhaqaaqan laguma guulaysan, PIN-ka waa khalad"))
     }
 
+    @Test fun blockedRecipientIsNotUnwork() {
+        assertEquals(ResponseType.BLOCKED, type("Loo diriha waa laga xannibay lacag dirista iyo helida"))
+        assertEquals(ResponseType.BLOCKED, type("The recipient is blocked from sending and receiving money"))
+    }
+
+    @Test fun error546IsRetryNotReview() {
+        assertEquals(ResponseType.TRANSIENT, type("Error occurred (546).Please try after some time."))
+        assertEquals(ResponseType.TRANSIENT, type("Error occurred (546). Please try after some time."))
+    }
+
+    @Test fun raiseLadderCustomMax() {
+        assertEquals(listOf(10_000L, 20_000L, 40_000L), Raise.ladder(10_000, 40_000))
+        assertEquals(listOf(10_000L, 20_000L, 40_000L, 50_000L), Raise.ladder(10_000, 50_000))
+        val big = Raise.ladder(10_000, 200_000)
+        assertEquals(200_000L, big.last())
+        assertTrue(120_000L in big)
+        assertEquals(Raise.ABSOLUTE_MAX, Raise.ladder(10_000, 9_999_999).last())
+    }
+
     @Test fun statusCanFlipAndStaysInRotation() {
         val a = Candidate(1, NumberStatus.NO_FUNDS, 5)
         assertEquals(1L, Rotation.next(listOf(a), 0)!!.id)

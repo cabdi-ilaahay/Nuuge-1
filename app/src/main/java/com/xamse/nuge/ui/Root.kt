@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,8 +46,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
@@ -54,6 +57,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -67,6 +71,9 @@ import com.xamse.nuge.data.RunState
 import com.xamse.nuge.phone.AutoRunner
 import com.xamse.nuge.phone.Sims
 import com.xamse.nuge.phone.UssdReaderService
+import com.xamse.nuge.sub.Cloud
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.ui.platform.LocalContext as LocalCtx
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -81,16 +88,13 @@ fun NugeRoot(repo: Repository, auto: AutoRunner, pins: PinStore) {
             if (splash) {
                 Box(Modifier.fillMaxSize(), Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            Modifier.size(88.dp).background(NugeColors.primaryContainer, CircleShape),
-                            Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Phone, null, Modifier.size(40.dp), tint = NugeColors.primary)
+                        Box(Modifier.size(96.dp).background(GreenBrush, CircleShape), Alignment.Center) {
+                            Text("N", fontSize = 50.sp, fontWeight = FontWeight.Black, color = Color(0xFF00391F))
                         }
                         Text(
-                            "NUUGE1",
+                            "Nuuge1",
                             Modifier.padding(top = 20.dp),
-                            fontSize = 40.sp,
+                            fontSize = 38.sp,
                             fontWeight = FontWeight.Black,
                             color = NugeColors.primary
                         )
@@ -99,16 +103,42 @@ fun NugeRoot(repo: Repository, auto: AutoRunner, pins: PinStore) {
                 }
                 return@Surface
             }
+            val ctx = LocalCtx.current
+            var tick by remember { mutableIntStateOf(0) }
+            val cloud = remember { Cloud.configured(ctx) }
+            LaunchedEffect(Unit) { if (cloud) Cloud.sync(ctx) { tick++ } }
+            // Saacad kasta 30 ilbiriqsi: waqtiga hadhay iyo xidhista marka dhammaado.
+            LaunchedEffect(Unit) { while (true) { delay(30_000); tick++ } }
+            val signedIn = remember(tick) { !cloud || Cloud.signedIn(ctx) }
+            // Admin-ku marka uu approve gareeyo, subscription-ku isla markiiba ayuu furmaa.
+            DisposableEffect(signedIn) {
+                val reg = if (cloud && signedIn) Cloud.listenMe(ctx) { tick++ } else null
+                onDispose { reg?.remove() }
+            }
+            val allowed = remember(tick) { !cloud || Cloud.access(ctx) }
+            val isAdmin = remember(tick) { cloud && Cloud.isAdmin(ctx) }
+            if (!signedIn) {
+                Box(Modifier.fillMaxSize().systemBarsPadding()) {
+                    AccountScreen { Cloud.sync(ctx) { tick++ }; tick++ }
+                }
+                return@Surface
+            }
+            if (!allowed) {
+                Box(Modifier.fillMaxSize().systemBarsPadding()) { SubscribeScreen(gate = true, tick = tick, onChanged = { tick++ }, onSignedOut = { tick++ }) }
+                return@Surface
+            }
             BackHandler(screen != "home") { screen = "home" }
             val service = Service.values().firstOrNull { it.name == screen }
             val title = service?.title ?: when (screen) {
                 "settings" -> "Settings"
                 "help" -> "Caawimaad iyo About"
+                "subscribe" -> "Subscription"
+                "admin" -> "Admin"
                 else -> "Nuuge1"
             }
             Scaffold(topBar = {
                 TopAppBar(
-                    title = { Text(title, fontWeight = FontWeight.Bold) },
+                    title = { Text(title, fontWeight = FontWeight.Black, fontSize = 22.sp) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                     navigationIcon = {
                         if (screen != "home") IconButton({ screen = "home" }) {
@@ -128,7 +158,9 @@ fun NugeRoot(repo: Repository, auto: AutoRunner, pins: PinStore) {
                         service != null -> ServiceScreen(repo, auto, pins, service)
                         screen == "settings" -> GeneralSettings(repo)
                         screen == "help" -> Help()
-                        else -> Home(repo) { screen = it.name }
+                        screen == "subscribe" && cloud -> SubscribeScreen(gate = false, tick = tick, onChanged = { tick++ })
+                        screen == "admin" && isAdmin -> AdminScreen()
+                        else -> Home(repo, cloud, isAdmin, tick, { screen = "subscribe" }, { screen = "admin" }, { tick++ }) { screen = it.name }
                     }
                 }
             }
@@ -137,29 +169,44 @@ fun NugeRoot(repo: Repository, auto: AutoRunner, pins: PinStore) {
 }
 
 @Composable
-private fun Home(repo: Repository, open: (Service) -> Unit) =
-    Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-        Text("Soo dhawoow", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text(
-            "Dooro adeegga aad rabto inaad ka shaqeyso.",
-            Modifier.padding(top = 4.dp, bottom = 8.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+private fun Home(
+    repo: Repository,
+    cloud: Boolean,
+    isAdmin: Boolean,
+    tick: Int,
+    openSub: () -> Unit,
+    openAdmin: () -> Unit,
+    onSignedOut: () -> Unit,
+    open: (Service) -> Unit
+) {
+    val homeCtx = LocalCtx.current
+    Column(
+        Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (!cloud) Banner(
+            "Subscription: Firebase lama dhigin (google-services.json ma jiro), app-ku si bilaash ah ayuu u shaqeynayaa.",
+            PillTone.Warn
+        ) else {
+            SubStatusCard(tick)
+            if (isAdmin) BigButton("👑 Admin dashboard", openAdmin)
+            else if (Cloud.remainingMs(homeCtx) > 0L || Cloud.free(homeCtx)) GhostButton("Cusboonaysii subscription", openSub)
+            else BigButton("Subscribe", openSub)
+        }
+        Text("Adeegyada", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Service.values().forEach { service ->
             val config by repo.prefs.config(service).collectAsStateWithLifecycle()
             val running = config.state == RunState.RUNNING
             Card(
                 onClick = { open(service) },
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
             ) {
                 Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(52.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                        Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Phone, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Box(Modifier.size(54.dp).background(GreenBrush, CircleShape), Alignment.Center) {
+                        Icon(Icons.Default.Phone, null, tint = Color(0xFF00391F))
                     }
                     Column(Modifier.padding(start = 16.dp).weight(1f)) {
                         Text(service.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -173,7 +220,9 @@ private fun Home(repo: Repository, open: (Service) -> Unit) =
                 }
             }
         }
+        if (cloud && !isAdmin) AccountCard(onSignedOut)
     }
+}
 
 @Composable
 private fun GeneralSettings(repo: Repository) {

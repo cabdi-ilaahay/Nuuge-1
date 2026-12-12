@@ -1,0 +1,84 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function admin() {
+      return signedIn() && request.auth.token.email_verified == true
+        && request.auth.token.email == 'isagiileemaahoo@gmail.com';
+    }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // ===== Nuuge1 (akoon ID + PIN, subscription Maalin / Usbuuc) =====
+    // Admin-ka: Firebase Console > Authentication > Add user: admin@nuuge1.app + password adag.
+    // Samee MARKA HORE, si qof kale aanu u diiwaan gelin email-kaas.
+    function nuugeAdmin() {
+      return signedIn() && request.auth.token.email == 'admin@nuuge1.app';
+    }
+
+    match /nuuge_users/{uid} {
+      allow read: if nuugeAdmin() || (signedIn() && request.auth.uid == uid);
+      // User-ku ma siin karo naftiisa free / subUntil / subFrom / blocked.
+      // ID-ga waa inuu ahaadaa kan email-kiisa (u<ID>@nuuge1.app).
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['id','pin','appVersion','createdAt','lastSeen'])
+        && request.resource.data.id is string
+        && request.resource.data.pin is string
+        && request.auth.token.email == 'u' + request.resource.data.id + '@nuuge1.app';
+      allow update: if nuugeAdmin() || (signedIn() && request.auth.uid == uid
+        && changed().hasOnly(['appVersion','lastSeen']));
+      allow delete: if nuugeAdmin();
+    }
+
+    match /nuuge_payments/{id} {
+      allow read: if nuugeAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'started';
+      allow update: if nuugeAdmin() || (signedIn() && resource.data.uid == request.auth.uid
+        && resource.data.status == 'started'
+        && request.resource.data.status in ['paying','failed']
+        && changed().hasOnly(['status','message','updatedAt']));
+    }
+
+    match /nuuge_config/{doc} {
+      allow read: if signedIn();
+      allow write: if nuugeAdmin();
+    }
+
+    // ===== AutoHelp (hore, wax lama beddelin) =====
+    match /users/{uid} {
+      allow read: if admin() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name','phone','email','appVersion','createdAt','lastSeen']);
+      allow update: if admin() || (signedIn() && request.auth.uid == uid
+        && changed().hasOnly(['name','phone','email','appVersion','lastSeen']));
+      allow delete: if admin();
+    }
+
+    match /payments/{id} {
+      allow read: if admin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'started';
+      allow update: if admin() || (signedIn() && resource.data.uid == request.auth.uid
+        && resource.data.status == 'started'
+        && request.resource.data.status in ['paying','failed']
+        && changed().hasOnly(['status','message','updatedAt']));
+    }
+
+    match /chats/{uid} {
+      allow read, write: if admin() || (signedIn() && request.auth.uid == uid);
+
+      match /messages/{id} {
+        allow read: if admin() || (signedIn() && request.auth.uid == uid);
+        allow create: if request.resource.data.text is string
+          && request.resource.data.text.size() <= 1000
+          && ((admin() && request.resource.data.from == 'admin')
+            || (signedIn() && request.auth.uid == uid && request.resource.data.from == 'user'));
+      }
+    }
+
+    match /config/{doc} {
+      allow read: if signedIn();
+      allow write: if admin();
+    }
+  }
+}

@@ -9,6 +9,7 @@ import com.xamse.nuge.core.Service
 import com.xamse.nuge.core.TxStatus
 import com.xamse.nuge.data.Repository
 import com.xamse.nuge.data.RunState
+import com.xamse.nuge.sub.Cloud
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -37,6 +38,7 @@ class AutoRunner(
     private var job: Job? = null
 
     suspend fun start(service: Service, secret: String): String? {
+        if (!Cloud.access(context)) return Cloud.denyReason(context)
         if (job?.isActive == true) return "Hawl otomaatig ah ayaa horeba u socota."
         if (!AutoPin.validPin(secret)) return "Geli PIN-ka (4 ilaa 8 lambar)."
         if (Amounts.parse(repo.prefs.config(service).value.amount) == null) return "Geli lacagta SLSh."
@@ -78,10 +80,12 @@ class AutoRunner(
     private suspend fun loop(service: Service) {
         var sent = 0L
         var unrecognized = 0
+        var retries = 0
         while (running(service)) {
             if (!UssdReaderService.enabled(context)) {
                 return repo.stop(service, "Oggolaansho ayaa loo baahan yahay: daar Accessibility.")
             }
+            if (!Cloud.access(context)) return repo.stop(service, Cloud.denyReason(context))
             val next = repo.prepare(service).getOrElse {
                 repo.stop(service, it.message ?: "Khalad")
                 return
@@ -103,7 +107,15 @@ class AutoRunner(
             }
             current = null
             when (status) {
-                TxStatus.SUCCESS, TxStatus.NO_FUNDS, TxStatus.UNWORK -> unrecognized = 0
+                TxStatus.SUCCESS, TxStatus.NO_FUNDS, TxStatus.UNWORK, TxStatus.BLOCKED -> {
+                    unrecognized = 0
+                    retries = 0
+                }
+                TxStatus.RETRY -> {
+                    // Error 546 iwm: OK ayaa la riixayaa, sugitaan la'aan number-ka xiga ayuu u gudbaa.
+                    unrecognized = 0
+                    retries = 0
+                }
                 TxStatus.PENDING, TxStatus.REVIEW -> {
 
                     if (status == TxStatus.PENDING) {

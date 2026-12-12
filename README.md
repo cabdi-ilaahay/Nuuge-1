@@ -38,6 +38,41 @@ Haddii build-ku fashilmo, ii soo dir qoraalka khaladka.
 - Habka otomaatiga ah Foreground Service ayuu leeyahay; telefoono qaar weli way joojin karaan (fur Battery settings). Stop Time waxaa lagu hubiyaa alarm iyo marka app-ka la furo.
 - Restart kadib xogtu way badbaaddaa, habka otomaatiga ahna adiga ayaa dib u bilaabaya (PIN).
 
+## Isbeddelada cusub
+- **Xannibaad** ("Loo diriha waa laga xannibay lacag dirista iyo helida"): number-ka Unwork looma beddelo, liiska wuu ku sii jiraa, app-ku ma istaago, number kale ayuu u gudbaa.
+- **Error 546** ("Please try after some time"): app-ku ma istaago; OK ayuu si otomaatig ah u riixaa oo sugitaan la'aan number-ka xiga ayuu u gudbaa.
+- **Xadka ugu badan**: Service > Kordhinta lacagta > "Xadka ugu badan (SLSh)". Default 100,000; ugu badnaan 1,000,000. Jaranjarada (guul = hal tallaabo kor, No Funds = ku noqo 10,000) sidii hore ayay u shaqaysaa.
+
+## Subscription + Admin (v2.0)
+Laba qorshe: **Maalin $1** (24 saac oo buuxda) iyo **Usbuuc $4.99** (7 maalmood). Qiimayaasha admin ayaa ka beddeli kara.
+
+### Akoonka user-ka (Google la'aan)
+- Marka app-ka la furo: **Bilow** -> app-ku si toos ah ayuu u sameeyaa **ID 4-digit** iyo **PIN 4-digit** (waxba lama qoro). Waxaa la tusayaa hal mar, waxaana ku jira Home > Akoonkaaga.
+- Ka bax kadib ama telefoon cusub: **Waxaan haystaa ID iyo PIN** -> geli ID + PIN, subscription-kiisii wuu sii jiraa.
+- Gudaha: Firebase Email/Password oo email sir ah (`u<ID>@nuuge1.app`) iyo password `nuuge<PIN>`. Haddii 9,000 ID oo 4-digit ah la isticmaalo, kuwa cusub waa 5-digit.
+- PIN-ka waxaa lagu keydiyaa user doc-ga si admin-ku ugu caawiyo qofka PIN-ka ilaawa (Admin > Users).
+
+### Waqtiga subscription-ka
+- Waqtigu wuxuu ka bilaabmaa marka admin-ku **Approve** gareeyo, user kasta si gaar ah (`subFrom` / `subUntil`).
+- Home iyo Subscription waxay tusaan **maalmaha + saacadaha + daqiiqadaha hadhay** iyo progress bar; 24 saac ka hor waxaa muuqda digniin.
+- App-ku **marna ma xidhmo ka hor inta waqtigu dhammaanin** (Internet la'aan ma jiro xad 72 saac ah). Waxaa xidha oo kaliya: waqtigu dhab ahaan dhammaado, admin Block, ama "Jooji app-ka".
+- Waqtiga waxaa lagu xisaabiyaa saacadda server-ka (lastSeen), sidaa darteed beddelka saacadda telefoonka waxba ma tarto.
+
+### Lacag bixinta iyo approve
+Dooro qorshe -> Zaad/eDahab -> USSD (qofka ayaa PIN geliya) -> app-ku akhriyaa fariinta -> user-ku wuxuu arkaa **"Process-ku waa guuleystay"** -> admin-ka waxay ugu muuqataa **Paying** (waqtiga dhabta ah) -> **Approve** -> subscription-ka user-ka **isla markiiba** ayuu furmaa (listener, refresh looma baahna).
+
+### Admin (qarsoon)
+- Ku gal: bogga login-ka, **7 jeer taabo summada "N"**, geli password-ka admin-ka.
+- Dashboard: Paying (live) / Failed / Approved / Users (ID, PIN, waqtiga hadhay) / Dakhliga / Settings (number, code, qiimaha, jooji app-ka).
+- Firestore collections: `nuuge_users`, `nuuge_payments`, `nuuge_config` (kuwa AutoHelp lama taaban). Ku dheji `firestore.rules`.
+
+### Setup (loo baahan yahay hal mar)
+1. Firebase Console > Add Android app: package **`com.xamse.nuuge1`** (project-ka AutoHelp `autohelp-15f8f` ama mid cusub). Soo deji `google-services.json`, geli `app/google-services.json`. **SHA-1 lagama baahna** (Google Sign-In waa laga saaray).
+2. Authentication > Sign-in method > daar **Email/Password**.
+3. Authentication > Users > **Add user**: email **`admin@nuuge1.app`** + password adag (samee MARKA HORE, ka hor intaan app-ka la qaybin).
+4. Firestore > Rules > ku dheji `firestore.rules` > Publish.
+- `google-services.json` la'aan: app-ku wuu build-gareynayaa oo bilaash ayuu u shaqeynayaa (Home waxay tusaysaa digniin).
+
 ## Weli lama sameyn
 - Database tests-ka `app/src/androidTest` waa qoran yihiin, weli lama orin (`./gradlew connectedDebugAndroidTest`).
 - Tijaabada telefoon dhab ah (ZAAD, eDahab, single/dual SIM, shaashad quful, restart).

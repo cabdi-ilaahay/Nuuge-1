@@ -51,6 +51,10 @@ class Repository(private val db: NugeDb, val prefs: Prefs, private val notifier:
         return c.limitAt > 0 && Schedule.sameDay(c.limitAt, System.currentTimeMillis())
     }
 
+    fun clearFocus(service: Service) {
+        focus.remove(service)
+    }
+
     fun clearLimit(service: Service) = prefs.update(service) { it.copy(limitAt = 0, limitText = "") }
 
     private fun readiness(service: Service): String? {
@@ -176,6 +180,8 @@ class Repository(private val db: NugeDb, val prefs: Prefs, private val notifier:
             ResponseType.UNWORK -> TxStatus.UNWORK
             ResponseType.DAILY_LIMIT -> TxStatus.DAILY_LIMIT
             ResponseType.WRONG_PIN -> TxStatus.CANCELLED
+            ResponseType.BLOCKED -> TxStatus.BLOCKED
+            ResponseType.TRANSIENT -> TxStatus.RETRY
             ResponseType.UNKNOWN -> TxStatus.REVIEW
         }
         if (parsed.type == ResponseType.WRONG_PIN) {
@@ -227,8 +233,8 @@ class Repository(private val db: NugeDb, val prefs: Prefs, private val notifier:
                         !cfg.raiseEnabled -> it.amount
 
                         final == TxStatus.SUCCESS && it.amount == Raise.BASE && tx.slsh == Raise.BASE -> Raise.BASE
-                        final == TxStatus.SUCCESS -> Raise.afterSuccess(tx.slsh, base, Raise.DEFAULT_MAX)
-                        final == TxStatus.NO_FUNDS -> Raise.afterNoFunds(tx.slsh, base, Raise.DEFAULT_MAX)
+                        final == TxStatus.SUCCESS -> Raise.afterSuccess(tx.slsh, base, cfg.raiseCap)
+                        final == TxStatus.NO_FUNDS -> Raise.afterNoFunds(tx.slsh, base, cfg.raiseCap)
                         else -> it.amount
                     }
 
@@ -248,6 +254,7 @@ class Repository(private val db: NugeDb, val prefs: Prefs, private val notifier:
             TxStatus.SUCCESS -> notifier.event("Guul: $who", "SLSh ${saved.slsh}")
             TxStatus.NO_FUNDS -> notifier.event("No Funds: $who", "Mar kale ayaa la tijaabin doonaa.")
             TxStatus.UNWORK -> notifier.event("Unwork: $who", "Waa laga saaray wareegga.")
+            TxStatus.BLOCKED -> notifier.event("Xannibaad: $who", "Number-ka waa laga gudbay, liiska wuu ku sii jiraa.")
             TxStatus.REVIEW -> notifier.event("Dib u eeg: $who", saved.error ?: "Jawaabta lama aqoonsan.")
             TxStatus.DAILY_LIMIT -> {
                 prefs.update(saved.service) {
