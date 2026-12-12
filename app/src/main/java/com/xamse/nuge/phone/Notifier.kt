@@ -68,7 +68,6 @@ class Notifier(private val context: Context, private val prefs: Prefs) {
             .build()
     }
 
-    /** at = 0 wuxuu tirtirayaa alarm-ka. */
     fun scheduleStop(service: Service, at: Long) {
         val alarm = context.getSystemService(AlarmManager::class.java)
         val intent = PendingIntent.getBroadcast(
@@ -89,7 +88,6 @@ class StopReceiver : BroadcastReceiver() {
     }
 }
 
-/** Restart kadib alarm-yada Stop Time dib u deji. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return

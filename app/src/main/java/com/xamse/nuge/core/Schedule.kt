@@ -4,7 +4,7 @@ import java.util.Calendar
 import java.util.TimeZone
 
 object Schedule {
-    /** Waqtiga xiga ee saacaddaas (maanta ama berri). */
+
     fun nextStop(now: Long, hour: Int, minute: Int, zone: TimeZone = TimeZone.getDefault()): Long {
         val c = Calendar.getInstance(zone).apply {
             timeInMillis = now
@@ -19,7 +19,6 @@ object Schedule {
 
     fun reached(now: Long, stopAt: Long) = stopAt > 0 && now >= stopAt
 
-    /** Daily Limit wuxuu dhacayaa isla maalinta la helay oo keliya. */
     fun sameDay(a: Long, b: Long, zone: TimeZone = TimeZone.getDefault()): Boolean {
         fun key(t: Long) = Calendar.getInstance(zone).run {
             timeInMillis = t

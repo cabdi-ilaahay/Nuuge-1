@@ -4,12 +4,15 @@ package com.xamse.nuge.ui
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +21,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -27,6 +33,7 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +63,7 @@ import com.xamse.nuge.BuildConfig
 import com.xamse.nuge.core.Service
 import com.xamse.nuge.data.PinStore
 import com.xamse.nuge.data.Repository
+import com.xamse.nuge.data.RunState
 import com.xamse.nuge.phone.AutoRunner
 import com.xamse.nuge.phone.Sims
 import com.xamse.nuge.phone.UssdReaderService
@@ -63,7 +72,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun NugeRoot(repo: Repository, auto: AutoRunner, pins: PinStore) {
-    MaterialTheme(colorScheme = NugeColors) {
+    MaterialTheme(colorScheme = NugeColors, shapes = NugeShapes) {
         Surface(Modifier.fillMaxSize()) {
             var splash by rememberSaveable { mutableStateOf(true) }
             var screen by rememberSaveable { mutableStateOf("home") }
@@ -71,7 +80,22 @@ fun NugeRoot(repo: Repository, auto: AutoRunner, pins: PinStore) {
 
             if (splash) {
                 Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    Text("NUUGE1", fontSize = 48.sp, fontWeight = FontWeight.Black, color = NugeColors.primary)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            Modifier.size(88.dp).background(NugeColors.primaryContainer, CircleShape),
+                            Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Phone, null, Modifier.size(40.dp), tint = NugeColors.primary)
+                        }
+                        Text(
+                            "NUUGE1",
+                            Modifier.padding(top = 20.dp),
+                            fontSize = 40.sp,
+                            fontWeight = FontWeight.Black,
+                            color = NugeColors.primary
+                        )
+                        Text("Telesom · Somtel", color = NugeColors.onSurfaceVariant)
+                    }
                 }
                 return@Surface
             }
@@ -84,7 +108,8 @@ fun NugeRoot(repo: Repository, auto: AutoRunner, pins: PinStore) {
             }
             Scaffold(topBar = {
                 TopAppBar(
-                    title = { Text(title) },
+                    title = { Text(title, fontWeight = FontWeight.Bold) },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                     navigationIcon = {
                         if (screen != "home") IconButton({ screen = "home" }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Dib u noqo")
@@ -103,7 +128,7 @@ fun NugeRoot(repo: Repository, auto: AutoRunner, pins: PinStore) {
                         service != null -> ServiceScreen(repo, auto, pins, service)
                         screen == "settings" -> GeneralSettings(repo)
                         screen == "help" -> Help()
-                        else -> Home { screen = it.name }
+                        else -> Home(repo) { screen = it.name }
                     }
                 }
             }
@@ -112,19 +137,43 @@ fun NugeRoot(repo: Repository, auto: AutoRunner, pins: PinStore) {
 }
 
 @Composable
-private fun Home(open: (Service) -> Unit) = Column(Modifier.padding(16.dp)) {
-    Text("Dooro adeegga")
-    Service.values().forEach { service ->
-        Card(onClick = { open(service) }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
-            Row(Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Phone, null, tint = NugeColors.primary)
-                Column(Modifier.padding(start = 16.dp)) {
-                    Text("With ${service.title}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+private fun Home(repo: Repository, open: (Service) -> Unit) =
+    Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
+        Text("Soo dhawoow", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(
+            "Dooro adeegga aad rabto inaad ka shaqeyso.",
+            Modifier.padding(top = 4.dp, bottom = 8.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Service.values().forEach { service ->
+            val config by repo.prefs.config(service).collectAsStateWithLifecycle()
+            val running = config.state == RunState.RUNNING
+            Card(
+                onClick = { open(service) },
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            ) {
+                Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(52.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                        Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Phone, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    Column(Modifier.padding(start = 16.dp).weight(1f)) {
+                        Text(service.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Riix si aad u furto",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Pill(if (running) "Socda" else "Joogsan", if (running) PillTone.Good else PillTone.Neutral)
                 }
             }
         }
     }
-}
 
 @Composable
 private fun GeneralSettings(repo: Repository) {
@@ -149,22 +198,38 @@ private fun GeneralSettings(repo: Repository) {
                 val list = mutableListOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE)
                 if (Build.VERSION.SDK_INT >= 33) list.add(Manifest.permission.POST_NOTIFICATIONS)
                 permissions.launch(list.toTypedArray())
-            }) { Text("Bixi oggolaanshaha") }
+            }, Modifier.fillMaxWidth()) { Text("Bixi oggolaanshaha") }
         }
         Section("Akhriska jawaabta USSD") {
             Text(
-                "Daar 'Nuuge1: akhriska jawaabta USSD' (Accessibility). Haddii Android diido, " +
-                    "App info > ⋮ > Allow restricted settings. La'aantiis natiijada gacanta ayaad ku xulanaysaa."
+                "Haddii Android ku yiraahdo 'Restricted setting', sidan samee:\n" +
+                    "1. Taabo 'Fur Accessibility', dooro 'Nuuge1: akhriska jawaabta USSD', isku day inaad daarto, kadibna OK.\n" +
+                    "2. Taabo 'Fur App info', kadibna ⋮ (sare midig) > Allow restricted settings.\n" +
+                    "3. Dib ugu noqo Accessibility oo daar. La'aantiis natiijada gacanta ayaad ku xulanaysaa."
             )
-            Text(if (UssdReaderService.enabled(context)) "Xaalad: Waa shidan yahay" else "Xaalad: Waa dansan yahay")
-            Button({ context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) { Text("Fur Settings") }
+            val readerOn = UssdReaderService.enabled(context)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Xaalad")
+                Pill(if (readerOn) "Shidan" else "Dansan", if (readerOn) PillTone.Good else PillTone.Warn)
+            }
+            Button({ context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, Modifier.fillMaxWidth()) {
+                Text("1. Fur Accessibility")
+            }
+            OutlinedButton({
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                )
+            }, Modifier.fillMaxWidth()) { Text("2. Fur App info (Allow restricted settings)") }
         }
         Section("Battery") {
             val free = remember(refresh) {
                 context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
             }
             Text(if (free) "Nuuge1 lama xaddido." else "Android wuu joojin karaa Nuuge1. Ka dhig 'Don\'t optimize'.")
-            Button({ context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) {
+            Button(
+                { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) },
+                Modifier.fillMaxWidth()
+            ) {
                 Text("Fur Battery settings")
             }
         }
@@ -175,12 +240,16 @@ private fun GeneralSettings(repo: Repository) {
         Section("Xogta (Data)") {
             Text("Numbers-ka adeeg kasta si gaar ah ayaa loo tirtiraa. Taariikhda transaction-nada lama tirtiro.")
             Service.values().forEach { s ->
-                OutlinedButton({ clearTarget = s }) { Text("Clear All: ${s.title}") }
+                OutlinedButton({ clearTarget = s }, Modifier.fillMaxWidth()) { Text("Clear All: ${s.title}") }
             }
         }
-        Text("Automatic Stop Time, SIM-ka, format-ka iyo xogta waxaad ka maamushaa bogga adeeg kasta.")
+        Text(
+            "Automatic Stop Time, SIM-ka, format-ka iyo xogta waxaad ka maamushaa bogga adeeg kasta.",
+            Modifier.padding(top = 8.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Spacer(Modifier.height(8.dp))
-        Text("Nuuge1 ${BuildConfig.VERSION_NAME}")
+        Text("Nuuge1 ${BuildConfig.VERSION_NAME}", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     clearTarget?.let { s ->
         Confirm(

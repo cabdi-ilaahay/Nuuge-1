@@ -27,11 +27,10 @@ data class NumberRow(
     val name: String? = null,
     val status: NumberStatus = NumberStatus.NEW,
     val lastAttempt: Long = 0,
-    /** Lacagta xigta ee number-kan (0 = lacagta aasaasiga ah). */
+
     val amount: Long = 0
 )
 
-/** PIN column ma jiro: app-ku PIN-ka marnaba ma qaato. */
 @Entity(tableName = "transactions", indices = [Index("service", "phone"), Index("status")])
 data class TxRow(
     @PrimaryKey val id: String,

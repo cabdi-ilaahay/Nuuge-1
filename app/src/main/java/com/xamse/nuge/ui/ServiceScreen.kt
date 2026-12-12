@@ -56,11 +56,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xamse.nuge.core.NumberStatus
 import com.xamse.nuge.core.Service
@@ -95,7 +98,11 @@ fun ServiceScreen(repo: Repository, auto: AutoRunner, pins: PinStore, service: S
     LaunchedEffect(service) { while (true) { repo.enforceStopTimes(); delay(15_000) } }
 
     Column(Modifier.fillMaxSize()) {
-        ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
+        ScrollableTabRow(
+            selectedTabIndex = tab,
+            edgePadding = 8.dp,
+            containerColor = MaterialTheme.colorScheme.background
+        ) {
             val icons = listOf(
                 Icons.Default.Home, Icons.Default.Person, Icons.Default.List,
                 Icons.Default.DateRange, Icons.Default.Settings
@@ -158,7 +165,7 @@ private fun Dashboard(
             say("Oggolaanshaha waa la bixiyay. Mar kale riix Start.")
         }
     }
-    // PIN-ka waa la xasuustaa (qarsoon), ilaa user-ku beddelo.
+
     var pin by remember(service) { mutableStateOf(pins.load(service)) }
     val pending = txs.firstOrNull { it.status == TxStatus.PENDING }
     val success = txs.filter { it.status == TxStatus.SUCCESS }
@@ -171,40 +178,75 @@ private fun Dashboard(
             Text("${time(config.limitAt)}\n${config.limitText}")
             TextButton({ repo.clearLimit(service) }) { Text("Waan hubiyay, dib u fur") }
         }
-        OutlinedTextField(
-            value = config.amount,
-            onValueChange = { v -> repo.prefs.update(service) { it.copy(amount = v.filter { c -> c.isDigit() || c == ',' }) } },
-            label = { Text("Lacagta SLSh") },
-            supportingText = { Text(if (config.raiseEnabled) "Bilowga otomaatiga ah waa 1,000 SLSh; kordhintu waxay ku dhammaanaysaa 100,000." else "Waa la xasuustaa ilaa aad beddesho.") },
-            enabled = pending == null && !running && !config.raiseEnabled,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = pin,
-            onValueChange = { v ->
-                val clean = v.filter { c -> c in '0'..'9' }.take(8)
-                pin = clean
-                pins.save(service, clean)
-            },
-            label = { Text("PIN") },
-            supportingText = { Text("Waa la xasuustaa (si ammaan ah loo qarxiyay) ilaa aad beddesho ama masaxdo.") },
-            enabled = !running,
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-        )
+        Section(if (running) "Hawsha waa socotaa" else "Diyaar") {
+            val progress = autoState
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Pill(if (running) "Socda" else "Joogsan", if (running) PillTone.Good else PillTone.Neutral)
+                if (progress != null && progress.service == service) {
+                    Text("Guul: SLSh ${money(progress.sent)}", fontWeight = FontWeight.SemiBold)
+                }
+            }
+            BigButton(
+                text = if (running) "Stop" else "Start",
+                danger = running,
+                onClick = {
+                    if (running) {
+                        repo.stop(service)
+                    } else {
+                        val granted = listOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE)
+                            .all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+                        if (!granted) {
+                            permissions.launch(
+                                buildList {
+                                    add(Manifest.permission.CALL_PHONE)
+                                    add(Manifest.permission.READ_PHONE_STATE)
+                                    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+                                }.toTypedArray()
+                            )
+                        } else {
+                            scope.launch { auto.start(service, pin)?.let(say) }
+                        }
+                    }
+                }
+            )
+        }
+
+        Section("Lacagta iyo PIN") {
+            OutlinedTextField(
+                value = config.amount,
+                onValueChange = { v -> repo.prefs.update(service) { it.copy(amount = v.filter { c -> c.isDigit() || c == ',' }) } },
+                label = { Text("Lacagta SLSh") },
+                supportingText = { Text(if (config.raiseEnabled) "Bilowga otomaatiga ah waa 10,000 SLSh; kordhintu waxay ku dhammaanaysaa 100,000." else "Waa la xasuustaa ilaa aad beddesho.") },
+                enabled = pending == null && !running && !config.raiseEnabled,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = pin,
+                onValueChange = { v ->
+                    val clean = v.filter { c -> c in '0'..'9' }.take(8)
+                    pin = clean
+                    pins.save(service, clean)
+                },
+                label = { Text("PIN") },
+                supportingText = { Text("Waa la xasuustaa (si ammaan ah loo qarxiyay) ilaa aad beddesho ama masaxdo.") },
+                enabled = !running,
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         Section("Kordhinta lacagta") {
-            Text("Nidaamku wuxuu ka bilaabmaa 1,000 SLSh. Guul kasta hal tallaabo ayuu kor ugu kacayaa: 10,000 → 20,000 → 40,000 → 60,000 → 80,000 → 100,000. Haddii lacag la waayo, hal tallaabo ayuu hoos ugu soo noqonayaa. 1,000 waa xadka ugu hooseeya; haddii 1,000 la waayo, number-ka wareeggaas ayuu ka gudbayaa, balse liiska wuu ku sii jiraa.")
+            Text(fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, text = "Nidaamku wuxuu ka bilaabmaa 10,000 SLSh. Guul kasta hal tallaabo ayuu kor ugu kacayaa: 10,000 → 20,000 → 40,000 → 60,000 → 80,000 → 100,000. Haddii lacag la waayo (ka sarreysa 10,000), isla number-ka ayuu dib ugu noqonayaa 10,000, kadibna kor ma bilaabmo: 10,000 ayuu celcelinayaa ilaa la waayo. Haddii 10,000 la waayo, number-ka wareeggaas ayuu ka gudbayaa, balse liiska wuu ku sii jiraa.")
             FilterChip(
                 config.raiseEnabled,
                 { repo.prefs.update(service) { it.copy(raiseEnabled = !it.raiseEnabled) } },
                 { Text(if (config.raiseEnabled) "Kordhin: Shid" else "Kordhin: Dansan") },
                 enabled = !running
             )
-            Text("Xadka ugu sarreeya: 100,000 SLSh. Xadka ugu hooseeya: 1,000 SLSh.")
+            Text("Xadka ugu sarreeya: 100,000 SLSh. Xadka ugu hooseeya: 10,000 SLSh.")
         }
         Section("Automatic Stop Time") {
             val m = config.stopMinutes
@@ -218,47 +260,13 @@ private fun Dashboard(
             }
         }
 
-        Button(
-            onClick = {
-                if (running) {
-                    repo.stop(service)
-                } else {
-                    val granted = listOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE)
-                        .all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-                    if (!granted) {
-                        permissions.launch(
-                            buildList {
-                                add(Manifest.permission.CALL_PHONE)
-                                add(Manifest.permission.READ_PHONE_STATE)
-                                if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-                            }.toTypedArray()
-                        )
-                    } else {
-                        scope.launch { auto.start(service, pin)?.let(say) }
-                    }
-                }
-            },
-            colors = if (running) {
-                ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError
-                )
-            } else ButtonDefaults.buttonColors(),
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-        ) { Text(if (running) "Stop" else "Start") }
-
-        val progress = autoState
-        if (progress != null && progress.service == service) {
-            Text("Guul: SLSh ${money(progress.sent)}", modifier = Modifier.padding(top = 8.dp))
-        }
-
         if (pending != null) Section("Natiijo ayaa la sugayaa") {
             Text("${pending.phone} · SLSh ${money(pending.slsh)}")
             pending.raw?.let { Text(it) }
             if (!running && System.currentTimeMillis() - pending.createdAt > Repository.CAPTURE_WINDOW_MS) {
                 Text("Waqtigii jawaabta waa dhammaaday. Hubi SMS-ka, kadib gacanta ku xalli.")
             }
-            Button({ resolve(pending.id) }) { Text("Xalli natiijada") }
+            Button({ resolve(pending.id) }, Modifier.fillMaxWidth()) { Text("Xalli natiijada") }
         }
 
         Section("Xaalad") {
@@ -282,7 +290,6 @@ private fun Dashboard(
     }
 }
 
-/** Natiijada gacanta: waxaa loo baahan yahay marka jawaabta aan si toos ah loo akhrin. */
 @Composable
 private fun Resolve(repo: Repository, tx: TxRow, close: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -346,7 +353,7 @@ private fun Numbers(
             label = { Text("Ku qor ama paste-garee numbers") },
             modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp)
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({
                 val text = input
                 scope.launch {
@@ -359,8 +366,8 @@ private fun Numbers(
                             if (r.invalid.isEmpty()) "" else " (sanduuqa ayay ku hadheen)"
                     )
                 }
-            }, enabled = input.isNotBlank()) { Text("Ku dar") }
-            OutlinedButton({ clear = true }, enabled = numbers.isNotEmpty()) { Text("Clear All") }
+            }, Modifier.weight(1f), enabled = input.isNotBlank()) { Text("Ku dar") }
+            OutlinedButton({ clear = true }, Modifier.weight(1f), enabled = numbers.isNotEmpty()) { Text("Clear All") }
         }
         OutlinedTextField(search, { search = it }, label = { Text("Raadi") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         if (shown.isEmpty()) Empty("Wax number ah ma jiro.")
@@ -368,7 +375,12 @@ private fun Numbers(
             items(shown, key = { it.id }) { row ->
                 ListItem(
                     headlineContent = { Text(row.phone) },
-                    supportingContent = { Text(listOfNotNull(row.name, row.status.name).joinToString(" · ")) },
+                    supportingContent = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Pill(row.status.name.replace('_', ' '), numberTone(row.status))
+                            row.name?.let { Text(it) }
+                        }
+                    },
                     trailingContent = { IconButton({ delete = row }) { Icon(Icons.Default.Delete, "Tirtir") } },
                     modifier = Modifier.clickable { open(row.phone) }
                 )
@@ -399,7 +411,7 @@ private fun Lists(
     val statuses = listOf(NumberStatus.SUCCESSFUL, NumberStatus.NO_FUNDS, NumberStatus.UNWORK)
 
     Column(Modifier.padding(horizontal = 16.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             names.forEachIndexed { i, name -> FilterChip(selected == i, { selected = i }, { Text(name) }) }
         }
         if (selected == 3) {
@@ -438,7 +450,8 @@ private fun Lists(
 @Composable
 private fun TxItem(tx: TxRow, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text("${tx.name ?: tx.phone} · ${tx.status.name}") },
+        headlineContent = { Text(tx.name ?: tx.phone, fontWeight = FontWeight.Bold) },
+        trailingContent = { Pill(tx.status.name.replace('_', ' '), txTone(tx.status)) },
         supportingContent = {
             Text(
                 listOfNotNull(
@@ -510,7 +523,7 @@ private fun Profile(phone: String, numbers: List<NumberRow>, txs: List<TxRow>, c
 private fun ServiceSettings(repo: Repository, service: Service, config: ServiceConfig, say: (String) -> Unit) {
     val context = LocalContext.current
     fun set(change: (ServiceConfig) -> ServiceConfig) = repo.prefs.update(service, change)
-    /** Beddelka format-ka wuxuu u baahan yahay xaqiijin cusub. */
+
     fun format(change: (ServiceConfig) -> ServiceConfig) {
         repo.stop(service, "Format-ka USSD waa la beddelay.")
         set { change(it).copy(formatConfirmed = false) }
@@ -531,7 +544,7 @@ private fun ServiceSettings(repo: Repository, service: Service, config: ServiceC
             )
             Text("Isbarbar dhig code-ka aad gacanta ku garaacdo.")
             if (config.formatConfirmed) Text("✓ Waa la xaqiijiyay")
-            else Button({ set { it.copy(formatConfirmed = true) } }, enabled = error == null) { Text("Waa sax, xaqiiji") }
+            else Button({ set { it.copy(formatConfirmed = true) } }, Modifier.fillMaxWidth(), enabled = error == null) { Text("Waa sax, xaqiiji") }
         }
         Section("SIM-ka") {
             FilterChip(config.simId < 0, { set { it.copy(simId = -1) } }, { Text("Default SIM") })
@@ -552,3 +565,17 @@ private fun ServiceSettings(repo: Repository, service: Service, config: ServiceC
 @Composable
 private fun Words(label: String, value: String, onChange: (String) -> Unit) =
     OutlinedTextField(value, onChange, label = { Text(label) }, modifier = Modifier.fillMaxWidth())
+
+private fun numberTone(status: NumberStatus) = when (status) {
+    NumberStatus.SUCCESSFUL -> PillTone.Good
+    NumberStatus.NO_FUNDS -> PillTone.Warn
+    NumberStatus.UNWORK -> PillTone.Bad
+    NumberStatus.NEW -> PillTone.Neutral
+}
+
+private fun txTone(status: TxStatus) = when (status) {
+    TxStatus.SUCCESS -> PillTone.Good
+    TxStatus.NO_FUNDS, TxStatus.PENDING, TxStatus.REVIEW -> PillTone.Warn
+    TxStatus.UNWORK, TxStatus.DAILY_LIMIT -> PillTone.Bad
+    TxStatus.CANCELLED -> PillTone.Neutral
+}

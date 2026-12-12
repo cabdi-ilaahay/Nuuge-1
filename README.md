@@ -3,7 +3,7 @@
 App Android ah (Kotlin + Jetpack Compose) oo sariflayaasha SLSh → USD lagu maamulo: Telesom ZAAD iyo Somtel eDahab.
 
 ## Xaaladda hadda
-- Logic-ga jaranjarada lacagta waxaa lagu daray tijaabooyin kor-u-kac iyo hoos-u-dhac ilaa xadka 1,000/100,000.
+- Logic-ga jaranjarada lacagta waxaa lagu daray tijaabooyin kor-u-kac iyo hoos-u-dhac ilaa xadka 10,000/100,000.
 - Android APK-ga: **build iyo tijaabo telefoon dhab ah weli lama xaqiijin**; samee build-ka Android Studio ama GitHub Actions ka hor isticmaalka lacag dhab ah.
 
 ## Sida APK loo helo
@@ -22,7 +22,7 @@ Haddii build-ku fashilmo, ii soo dir qoraalka khaladka.
 4. Ku bilow lacag aad u yar iyo hal number oo aad taqaanno.
 
 ## Waxyaabaha Android/shirkaddu xaddidaan
-- Kordhinta otomaatiga ah (marka ay shidan tahay): 1,000 → 10,000 → 20,000 → 40,000 → 60,000 → 80,000 → 100,000. Guul kasta hal tallaabo ayuu kor u qaadaa; No Funds hal tallaabo ayuu hoos ugu soo celiyaa. 1,000 waa xadka hoose; haddii 1,000 la waayo number-ka wareeggaas waa laga gudbaa, balse liiska wuu ku sii jiraa.
+- Kordhinta otomaatiga ah (marka ay shidan tahay): 10,000 → 20,000 → 40,000 → 60,000 → 80,000 → 100,000. Guul kasta hal tallaabo ayuu kor u qaadaa; No Funds (ka sarreysa 10,000) wuxuu ku celiyaa 10,000. Haddii 10,000 la waayo number-ka wareeggaas waa laga gudbaa, balse liiska wuu ku sii jiraa.
 - Habka USSD: marka user-ku Start riixo, code-ka ayuu garaacaa, PIN-ka geliyaa oo Send riixaa. OK waxaa si otomaatig ah loo riixaa oo keliya marka daaqadda xaqiijintu si cad u muujiso number-ka iyo lacagta hadda socota. Natiijada transaction-ka waa la akhriyaa ka hor inta aan number-ka xiga la bilaabin.
 - Wuu istaagaa: PIN khaldan, jawaab aan la aqoonsan (60 ilbiriqsi), Daily Limit, ama JOOJI.
 - Qaar shirkadaha (tusaale Somtel eDahab) marka code-ku dhammaado waxay marka hore soo bandhigaan

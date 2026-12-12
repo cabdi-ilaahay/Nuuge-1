@@ -3,7 +3,6 @@ package com.xamse.nuge.core
 object Amounts {
     private val pattern = Regex("\\d{1,3}(,\\d{3})+|\\d+")
 
-    /** SLSh waa tiro buuxda oo ka weyn eber. */
     fun parse(text: String): Long? {
         val t = text.trim()
         if (!pattern.matches(t)) return null
@@ -38,7 +37,7 @@ object Ussd {
         require(amount > 0) { "Amount waa inuu ka weyn yahay eber" }
         require(templateError(template) == null) { templateError(template)!! }
         val clean = requireNotNull(PhoneNumbers.normalize(number, service)) { "Number khaldan: $number" }
-        // Somtel: 65 waxaa lagu daraa kaliya haddii number-ku aanu horay ugu bilaabmin 65 (weligii laba jeer).
+
         val target = if (service == Service.EDAHAB && !clean.startsWith("65")) "65$clean" else clean
         return template.replace("{number}", target).replace("{amount}", amount.toString())
     }

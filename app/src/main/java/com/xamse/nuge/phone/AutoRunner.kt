@@ -19,10 +19,6 @@ import kotlinx.coroutines.launch
 
 data class AutoState(val service: Service, val sent: Long)
 
-/**
- * Start = hawl otomaatig ah: code garaac, PIN geli, Send, OK, number xiga.
- * PIN-ka xusuusta oo keliya ayuu ku jiraa inta hawshu socoto.
- */
 class AutoRunner(
     private val context: Context,
     private val repo: Repository,
@@ -40,7 +36,6 @@ class AutoRunner(
     @Volatile private var current: Current? = null
     private var job: Job? = null
 
-    /** Wuxuu soo celiyaa sababta haddii aan la bilaabi karin. */
     suspend fun start(service: Service, secret: String): String? {
         if (job?.isActive == true) return "Hawl otomaatig ah ayaa horeba u socota."
         if (!AutoPin.validPin(secret)) return "Geli PIN-ka (4 ilaa 8 lambar)."
@@ -110,8 +105,7 @@ class AutoRunner(
             when (status) {
                 TxStatus.SUCCESS, TxStatus.NO_FUNDS, TxStatus.UNWORK -> unrecognized = 0
                 TxStatus.PENDING, TxStatus.REVIEW -> {
-                    // Natiijo aan la aqoonsan: number-kan looma dib-dirayo (Review), laakiin
-                    // hawshu way sii socotaa. Daaqad hadhay waa la xiraa.
+
                     if (status == TxStatus.PENDING) {
                         repo.resolve(id, TxStatus.REVIEW, null, "Natiijo lama aqoonsan (waqtigii sugitaanka)")
                     }
@@ -124,7 +118,7 @@ class AutoRunner(
                         )
                     }
                 }
-                // Daily limit, PIN khaldan iwm: repo.captured ayaa horey u joojiyay hawsha haddii loo baahdo.
+
                 else -> return repo.stop(service, "Natiijo u baahan in aad eegto: ${status.name}")
             }
             if (status == TxStatus.SUCCESS) sent += next.slsh
@@ -133,11 +127,6 @@ class AutoRunner(
         }
     }
 
-    /**
-     * Habka: code garaac -> daaqad soo baxda (wax kasta oo ay tahay, xitaa "9 Next")
-     * -> PIN geli + Send -> fariinta soo noqota OK riix -> number xiga.
-     * PIN waxaa la geliyaa hal mar transaction kasta, daaqadda ugu horreysa ee input leh.
-     */
     @Synchronized
     fun pinFor(text: String): String? {
         val now = current ?: return null
@@ -147,19 +136,17 @@ class AutoRunner(
         return pin
     }
 
-    /** PIN la geliyay oo Send la riixay: mar dambe ha la dhaafo. */
     @Synchronized
     fun pinDone() {
         current?.pinSent = true
     }
 
-    /** true = riix OK. Marka PIN la geliyay kadib, fariinta ugu horreysa ee aan input lahayn. */
     @Synchronized
     fun confirmFor(text: String): Boolean {
         val now = current ?: return false
         val service = mutableState.value?.service ?: return false
         if (now.confirmSent || !running(service) || !now.pinSent) return false
-        // Ha riixin OK daaqad aan si cad u xaqiijinayn number-ka iyo lacagta hadda socota.
+
         if (!AutoPin.shouldConfirm(text, now.phone, now.slsh)) return false
         now.confirmSent = true
         return true

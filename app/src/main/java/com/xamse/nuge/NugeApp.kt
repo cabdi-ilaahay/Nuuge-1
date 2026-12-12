@@ -34,7 +34,7 @@ class NugeApp : Application() {
         repository = Repository(NugeDb.create(this), prefs, notifier)
         auto = AutoRunner(this, repository, scope)
         pins = PinStore(this)
-        // Haddii process-ka la dilay isaga oo otomaatig ah, user-ka u sheeg.
+
         Service.values().filter { prefs.config(it).value.autoActive }.forEach { s ->
             prefs.update(s) { it.copy(autoActive = false) }
             repository.stop(s, "Android ayaa joojiyay hawsha. Hubi transaction-kii u dambeeyay.")

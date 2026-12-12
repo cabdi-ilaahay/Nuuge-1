@@ -19,7 +19,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Wuxuu u baahan yahay telefoon/emulator tijaabo ah: wuxuu tirtiraa settings-ka app-ka. */
 @RunWith(AndroidJUnit4::class)
 class RepositoryTest {
     private val context: Context = ApplicationProvider.getApplicationContext()

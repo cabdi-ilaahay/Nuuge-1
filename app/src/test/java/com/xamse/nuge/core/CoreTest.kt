@@ -45,7 +45,7 @@ class CoreTest {
         val z = Ussd.defaultTemplate(Service.ZAAD)
         val e = Ussd.defaultTemplate(Service.EDAHAB)
         assertEquals("*277*654442120*20000#", Ussd.build(Service.ZAAD, z, "654442120", 20000))
-        // 65 hal mar: number 9-lambar ah oo 65 ku bilaabma looma darayo mar kale.
+
         assertEquals("*119*654442120*20000#", Ussd.build(Service.EDAHAB, e, "654442120", 20000))
         assertEquals("*119*654442120*20000#", Ussd.build(Service.EDAHAB, e, "65654442120", 20000))
         assertEquals("*119*654442120*20000#", Ussd.build(Service.EDAHAB, e, "4442120", 20000))
@@ -67,7 +67,7 @@ class CoreTest {
     @Test fun neverGuessesSuccess() {
         assertEquals(ResponseType.UNKNOWN, type(""))
         assertEquals(ResponseType.UNKNOWN, type("Fadlan geli PIN-kaaga"))
-        // Sabab aan la aqoonsan: Unwork looma qoro, waxay aadaysaa Review.
+
         assertEquals(ResponseType.UNKNOWN, type("Dhaqdhaqaaqan laguma guulaysan"))
         assertEquals(ResponseType.UNKNOWN, type("Dhaqdhaqaaqan laguma guulaysan, system busy"))
         assertEquals(ResponseType.UNWORK, type("Dhaqdhaqaaqan laguma guulaysan. Sariflahan ma shaqayno."))
@@ -75,7 +75,6 @@ class CoreTest {
         assertEquals(ResponseType.UNKNOWN, type("Hadhaagaagu waa SLSH 50,000"))
     }
 
-    // Tusaale la malo-awaalay: ku beddel jawaab dhab ah marka la helo.
     @Test fun successFields() {
         val p = ResponseParser.parse(
             "Waxaad SLSH 20,000 u dirtay AHMED ALI(252654442120), Tix: 88123456, " +
@@ -164,19 +163,15 @@ class CoreTest {
 
     @Test fun raiseLadder() {
         val max = 100_000L
-        assertEquals(listOf(1_000L, 10_000L, 20_000L, 40_000L, 60_000L, 80_000L, 100_000L), Raise.ladder(1_000, max))
-        var a = 1_000L
+        assertEquals(listOf(10_000L, 20_000L, 40_000L, 60_000L, 80_000L, 100_000L), Raise.ladder(10_000, max))
+        var a = 10_000L
         val seen = ArrayList<Long>()
-        repeat(7) { a = Raise.afterSuccess(a, 1_000, max); seen.add(a) }
-        assertEquals(listOf(10_000L, 20_000L, 40_000L, 60_000L, 80_000L, 100_000L, 100_000L), seen)
-        assertEquals(60_000L, Raise.afterNoFunds(80_000, 1_000, max))
-        assertEquals(80_000L, Raise.afterNoFunds(100_000, 1_000, max))
-        assertEquals(1_000L, Raise.afterNoFunds(10_000, 1_000, max))
-        assertEquals(1_000L, Raise.afterNoFunds(1_000, 1_000, max))
-        val down = listOf(100_000L, 80_000L, 60_000L, 40_000L, 20_000L, 10_000L, 1_000L)
-        assertEquals(listOf(80_000L, 60_000L, 40_000L, 20_000L, 10_000L, 1_000L, 1_000L),
-            down.map { Raise.afterNoFunds(it, 1_000, max) })
-        assertEquals(20_000L, Raise.afterSuccess(5_000, 5_000, max).let { Raise.afterSuccess(it, 5_000, max) })
+        repeat(6) { a = Raise.afterSuccess(a, 10_000, max); seen.add(a) }
+        assertEquals(listOf(20_000L, 40_000L, 60_000L, 80_000L, 100_000L, 100_000L), seen)
+
+        listOf(100_000L, 80_000L, 60_000L, 40_000L, 20_000L, 10_000L).forEach {
+            assertEquals(10_000L, Raise.afterNoFunds(it, 10_000, max))
+        }
     }
 
     @Test fun dailyLimitMessageDetected() {
@@ -188,13 +183,13 @@ class CoreTest {
     @Test fun menuPromptDetection() {
         val menu = "Waxaad ka sarrifanaysaa BEDDEL MONEY EXCHANGE Rate: Dollar 1 = 11,050 Shilling " +
             "Amount: Shillings 1 oo u dhiganta : Dollar 0. Fadlan Geli 9 Next"
-        // Waa daaqad menu ah oo ka hadlaysa numberkan iyo lacagtan: waa la aqoonsaday.
+
         assertTrue(AutoPin.isMenuPrompt(menu, "654442120", 20000))
-        // Daaqad PIN weydiinaysa ma aha menu, xitaa haddii ay leedahay "Fadlan Geli".
+
         assertTrue(!AutoPin.isMenuPrompt("Fadlan geli PIN-kaaga", "654442120", 20000))
-        // Natiijo (guul/fashilan) ma aha menu mar dambe.
+
         assertTrue(!AutoPin.isMenuPrompt("Dhaqdhaqaaqan laguma Guulaysan.", "654442120", 20000))
-        // Jawaab aan ka hadlaynin wax la aqoonsaday (text madhan) ma aha menu.
+
         assertTrue(!AutoPin.isMenuPrompt("", "654442120", 20000))
     }
 

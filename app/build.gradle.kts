@@ -17,7 +17,7 @@ android {
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    // Fure joogto ah, si APK cusub uu kii hore ugu dul rakibmo (xogtuna aan u lumin).
+
     signingConfigs {
         getByName("debug") {
             storeFile = rootProject.file("nuge-debug.keystore")

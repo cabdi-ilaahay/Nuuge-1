@@ -11,11 +11,6 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * PIN-ka adeeg kasta waa la xasuustaa ilaa user-ku beddelo.
- * Plain text lagama kaydiyo: waa la qarxiyaa (AES-GCM) fure ku jira Android Keystore,
- * kaasoo telefoonka ka bixi kara ma aha. PIN-ka laguma qorin log iyo database-ka.
- */
 class PinStore(context: Context) {
     private val sp = context.getSharedPreferences("nuge_pin", Context.MODE_PRIVATE)
 
@@ -35,7 +30,6 @@ class PinStore(context: Context) {
         return generator.generateKey()
     }
 
-    /** pin madhan = tirtir. */
     fun save(service: Service, pin: String) {
         val name = "pin.${service.name}"
         if (pin.isEmpty()) {

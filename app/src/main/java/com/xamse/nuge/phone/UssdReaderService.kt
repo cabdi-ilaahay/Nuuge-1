@@ -15,10 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Wuxuu akhriyaa daaqadda USSD. Habka otomaatiga ah oo keliya ayuu PIN-ka
- * geliyaa oo badhamada riixaa. PIN-ka lama akhriyo, lamana qoro log.
- */
 class UssdReaderService : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this
@@ -60,8 +56,7 @@ class UssdReaderService : AccessibilityService() {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, pin)
             }
             field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-            // PIN-ka "la geliyay" waxaa loo tiriyaa kaliya marka Send la riixo;
-            // haddii kale event xiga ayaa dib u isku dayaya (ha istaagin).
+
             if (field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) &&
                 positive(buttons)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
             ) {
@@ -70,14 +65,12 @@ class UssdReaderService : AccessibilityService() {
             return
         }
 
-        // Daaqad OK/Cancel ah oo transaction-kan ka hadlaysa: OK riix (hal mar).
         if (field == null && app.auto.confirmFor(text)) {
             app.scope.launch { app.repository.captured(text) }
             positive(buttons)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             return
         }
 
-        // Isla daaqad dhowr event ayay dirtaa; 1.5 ilbiriqsi gudahood mar keliya.
         val now = SystemClock.elapsedRealtime()
         if (text == last && now - lastAt < 1_500) return
         last = text
@@ -85,7 +78,7 @@ class UssdReaderService : AccessibilityService() {
         app.scope.launch {
             val final = app.repository.captured(text)
             if (final && app.auto.state.value != null) {
-                // Xir daaqadda natiijada si number-ka xiga loo gudbo.
+
                 withContext(Dispatchers.Main) {
                     dismiss(buttons, field != null)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 }
@@ -93,7 +86,6 @@ class UssdReaderService : AccessibilityService() {
         }
     }
 
-    /** Daaqadda USSD (com.android.phone), xitaa marka keyboard-ku furan yahay. */
     private fun phoneRoot(): AccessibilityNodeInfo? {
         fun ok(n: AccessibilityNodeInfo?) =
             n?.packageName?.toString().let { it == "com.android.phone" || it == "com.android.server.telecom" }
@@ -115,7 +107,6 @@ class UssdReaderService : AccessibilityService() {
     companion object {
         @Volatile private var instance: UssdReaderService? = null
 
-        /** Daaqad USSD oo hadhay (natiijo aan la aqoonsan): Back riix si code-ka xiga u shaqeeyo. */
         fun dismissLeftover() {
             val service = instance ?: return
             if (service.phoneRoot() != null) service.performGlobalAction(GLOBAL_ACTION_BACK)

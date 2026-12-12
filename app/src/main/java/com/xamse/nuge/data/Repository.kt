@@ -28,7 +28,6 @@ class Repository(private val db: NugeDb, val prefs: Prefs, private val notifier:
     val dao = db.dao()
     private val mutex = Mutex()
 
-    /** Number-ka hadda la raacayo (guul/talaabo hoose kadib isla markiiba mar kale). */
     private val focus = java.util.concurrent.ConcurrentHashMap<Service, Long>()
 
     suspend fun addNumbers(service: Service, text: String): BulkResult = mutex.withLock {
@@ -40,7 +39,6 @@ class Repository(private val db: NugeDb, val prefs: Prefs, private val notifier:
 
     suspend fun deleteNumber(id: Long) = dao.deleteNumber(id)
 
-    /** Taariikhda transaction-nada lama tirtiro. */
     suspend fun clearNumbers(service: Service) {
         stop(service)
         dao.clearNumbers(service)
@@ -79,7 +77,6 @@ class Repository(private val db: NugeDb, val prefs: Prefs, private val notifier:
         return null
     }
 
-    /** Waqtiga Stop: haddii hawshu socoto isla markiiba ayuu dhaqan galaa. minutes < 0 = tirtir. */
     fun setStopTime(service: Service, minutes: Int) {
         val now = System.currentTimeMillis()
         prefs.update(service) {
@@ -109,7 +106,6 @@ class Repository(private val db: NugeDb, val prefs: Prefs, private val notifier:
         }
     }
 
-    /** Wuxuu soo celiyaa request-ka xiga, ama sababta uusan u jirin. */
     suspend fun prepare(service: Service): Result<Prepared> = mutex.withLock {
         runCatching {
             enforceStopTimes()
@@ -137,7 +133,6 @@ class Repository(private val db: NugeDb, val prefs: Prefs, private val notifier:
         }
     }
 
-    /** Kaydi PENDING ka hor intaan la dirin, si crash kadib aan laba jeer loo dirin. */
     suspend fun begin(p: Prepared): String? = mutex.withLock {
         db.withTransaction {
             if (dao.pending() != null || prefs.config(p.service).value.state != RunState.RUNNING) {
@@ -163,8 +158,6 @@ class Repository(private val db: NugeDb, val prefs: Prefs, private val notifier:
         notifier.event("${tx.service.title}: Khalad SIM/USSD", reason)
     }
 
-    /** Waxaa laga yeeraa akhriyaha USSD. */
-    /** true = natiijo la aqoonsaday ayaa la kaydiyay. */
     suspend fun captured(text: String): Boolean {
         val tx = dao.pending() ?: return false
         if (System.currentTimeMillis() - tx.createdAt > CAPTURE_WINDOW_MS) return false
@@ -187,7 +180,7 @@ class Repository(private val db: NugeDb, val prefs: Prefs, private val notifier:
         }
         if (parsed.type == ResponseType.WRONG_PIN) {
             resolve(tx.id, TxStatus.CANCELLED, text, "PIN khaldan")
-            // Jooji: PIN khaldan oo soo noqnoqda wuxuu xiri karaa account-ka.
+
             stop(tx.service, "PIN khaldan. Hubi ka hor intaadan Start riixin.")
             return true
         }
@@ -195,7 +188,6 @@ class Repository(private val db: NugeDb, val prefs: Prefs, private val notifier:
         return true
     }
 
-    /** Mar la bilaabo lama joojin karo, xitaa haddii shaashadu xidhanto. */
     suspend fun resolve(id: String, status: TxStatus, raw: String?, problem: String? = null) =
         withContext(NonCancellable) { apply(id, status, raw, problem) }
 
@@ -206,7 +198,7 @@ class Repository(private val db: NugeDb, val prefs: Prefs, private val notifier:
                 if (tx.status != TxStatus.PENDING && tx.status != TxStatus.REVIEW) return@withTransaction null
                 val text = raw?.takeIf { it.isNotBlank() } ?: tx.raw
                 val p = text?.let { ResponseParser.parse(it, prefs.config(tx.service).value.keywords) }
-                // Xogta kale ee jawaabta ma qaadanayno haddii ay transaction kale ka hadlayso.
+
                 val data: ParsedResponse? = p?.takeIf { ResponseParser.mismatch(it, tx.phone, tx.slsh) == null }
                 var final = status
                 var error = problem
@@ -233,12 +225,13 @@ class Repository(private val db: NugeDb, val prefs: Prefs, private val notifier:
                     val base = if (cfg.raiseEnabled) Raise.BASE else (Amounts.parse(cfg.amount) ?: tx.slsh)
                     val amount = when {
                         !cfg.raiseEnabled -> it.amount
+
+                        final == TxStatus.SUCCESS && it.amount == Raise.BASE && tx.slsh == Raise.BASE -> Raise.BASE
                         final == TxStatus.SUCCESS -> Raise.afterSuccess(tx.slsh, base, Raise.DEFAULT_MAX)
                         final == TxStatus.NO_FUNDS -> Raise.afterNoFunds(tx.slsh, base, Raise.DEFAULT_MAX)
                         else -> it.amount
                     }
-                    // Raac isla number-ka: guul -> tallaabo kor; lacag la'aan -> tallaabo hoose.
-                    // Haddii 1,000 la waayo, number-kan hadda wareegga ka gudub; liiska wuu ku sii jiraa.
+
                     when {
                         cfg.raiseEnabled && final == TxStatus.SUCCESS -> focus[tx.service] = it.id
                         cfg.raiseEnabled && final == TxStatus.NO_FUNDS && tx.slsh > base -> focus[tx.service] = it.id

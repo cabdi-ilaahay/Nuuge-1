@@ -13,7 +13,7 @@ enum class RunState { STOPPED, RUNNING, PAUSED }
 data class ServiceConfig(
     val template: String,
     val formatConfirmed: Boolean = false,
-    val amount: String = "1000",
+    val amount: String = "10000",
     val raiseEnabled: Boolean = true,
     val raiseMax: String = "100000",
     val menuOption: MenuOption = MenuOption.OPTION_1,
@@ -86,7 +86,7 @@ class Prefs(context: Context) {
         return ServiceConfig(
             template = str("template", Ussd.defaultTemplate(service)),
             formatConfirmed = sp.getBoolean("$k.confirmed", false),
-            amount = str("amount", "1000"),
+            amount = str("amount", "10000"),
             raiseEnabled = sp.getBoolean("$k.raise", true),
             raiseMax = str("raiseMax", "100000"),
             menuOption = runCatching { MenuOption.valueOf(str("menuOption", MenuOption.OPTION_1.name)) }

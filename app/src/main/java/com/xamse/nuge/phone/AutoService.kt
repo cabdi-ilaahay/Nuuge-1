@@ -15,7 +15,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** Foreground Service: app-ka nool ku haya inta habka otomaatiga ah socdo. */
 class AutoService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var lock: PowerManager.WakeLock? = null

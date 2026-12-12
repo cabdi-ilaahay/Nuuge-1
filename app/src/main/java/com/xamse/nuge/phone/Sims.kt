@@ -29,7 +29,6 @@ object Sims {
         Sim(it.subscriptionId, "SIM ${it.simSlotIndex + 1}: ${it.carrierName}")
     }
 
-    /** SIM-ka la isticmaalayo: kii la doortay, haddii kale default-ka. */
     fun selected(context: Context, chosen: Int): Sim? {
         val sims = list(context)
         if (chosen >= 0) return sims.firstOrNull { it.subId == chosen }
@@ -47,7 +46,6 @@ object Sims {
         }
     }
 
-    /** Wuxuu soo celiyaa null haddii USSD-ga la diray, haddii kale sababta. */
     fun dial(context: Context, code: String, chosen: Int): String? {
         if (!granted(context, Manifest.permission.CALL_PHONE) ||
             !granted(context, Manifest.permission.READ_PHONE_STATE)

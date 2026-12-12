@@ -17,7 +17,6 @@ data class ParsedResponse(
     val dateTime: String? = null
 )
 
-/** Erayo dheeraad ah oo user-ku Settings ka geliyo. */
 data class Keywords(
     val success: List<String> = emptyList(),
     val noFunds: List<String> = emptyList(),
@@ -31,7 +30,7 @@ object ResponseParser {
     private val limit = listOf(
         re("xad(ka|kii|kaagii|kaaga)?\\s+(maalin\\w*|maalmeed\\w*).*(gaa?dh|gaar|dhaaf|buux)"),
         re("(gaa?dh|gaar|dhaaf)\\w*.*xad(ka|kii|kaagii|kaaga)?\\s+(maalin|maalmeed)"),
-        // "Dirihu wuxuu Gaadhay Xadiga Lacagta Loo Ogol yahay ee Maalinle"
+
         re("(gaa?dh|gaar|dhaaf)\\w*\\s+xad\\w*.{0,60}maalin\\w*"),
         re("xad\\w*\\s+lacag\\w*.{0,40}maalinl\\w*.{0,20}(gaa?dh|gaar|dhaaf)"),
         re("daily\\s+(transaction\\s+)?limit.*(reach|exceed)"),
@@ -76,12 +75,11 @@ object ResponseParser {
         fun custom(words: List<String>) = words.any { it.isNotBlank() && lower.contains(it.trim().lowercase()) }
         fun any(list: List<Regex>) = list.any { it.containsMatchIn(text) }
 
-        // Kala horraynta muhiim ah: guusha ugu dambaysa.
         val type = when {
             text.isEmpty() -> ResponseType.UNKNOWN
             any(limit) || custom(extra.dailyLimit) -> ResponseType.DAILY_LIMIT
             any(noFunds) || custom(extra.noFunds) -> ResponseType.NO_FUNDS
-            // PIN khaldan ma aha cilad sariflaha: Unwork looma qoro.
+
             any(wrongPin) -> ResponseType.WRONG_PIN
             any(unwork) || custom(extra.unwork) -> ResponseType.UNWORK
             failure.containsMatchIn(text) -> ResponseType.UNKNOWN
@@ -109,10 +107,6 @@ object ResponseParser {
     private fun BigDecimal.toCents(): Long? =
         runCatching { movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact() }.getOrNull()
 
-    /**
-     * Hubinta amniga: jawaab "guul" ah oo number ama lacag kale sheegaysa
-     * looma aqoonsanayo transaction-kan.
-     */
     fun mismatch(parsed: ParsedResponse, sentPhone: String, sentSlsh: Long): String? = when {
         parsed.phone != null && parsed.phone != sentPhone -> "Number-ka jawaabta (${parsed.phone}) ma aha kii loo diray"
         parsed.slsh != null && parsed.slsh != sentSlsh -> "Lacagta jawaabta (${parsed.slsh}) ma aha tii la diray"
